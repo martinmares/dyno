@@ -134,7 +134,7 @@
     <div class="dyno-section-header">
       <div>
         <h2 class="title is-5 mb-1">Comments</h2>
-        <p class="has-text-grey is-size-7 mb-0">Add a page note or comment on selected text.</p>
+        <p class="has-text-grey is-size-7 mb-0">Add a note about the whole document, or select text to attach a comment to a specific place.</p>
       </div>
       <span data-comments-count class="tag is-light">{{ len .Comments }}</span>
       <button type="button" data-comment-new class="button">Add comment</button>
@@ -166,20 +166,11 @@
       </div>
     </div>
 
-    <dialog data-selection-actions-dialog class="dyno-dialog dyno-dialog-md">
-      <div class="card">
-      <div class="card-header is-block">
-        <h3 class="dyno-card-title">Selected text</h3>
-        <p class="has-text-grey is-size-7 mb-0 mt-1 dyno-line-clamp" data-selection-preview></p>
-      </div>
-      <div class="card-footer is-flex is-flex-wrap-wrap is-justify-content-flex-end dyno-gap">
-        <button type="button" data-selection-cancel class="button is-ghost">Cancel</button>
-        <button type="button" data-selection-copy class="button is-link is-outlined">Copy to clipboard</button>
-        <button type="button" data-selection-highlight class="button is-warning">Highlight</button>
-        <button type="button" data-selection-comment class="button is-link">Comment</button>
-      </div>
-      </div>
-    </dialog>
+    <div data-selection-actions popover="manual" class="dyno-selection-actions dyno-screen-only" role="group" aria-label="Annotate selection" hidden>
+      <button type="button" data-selection-comment class="button is-small is-link">Comment</button>
+      <button type="button" data-selection-highlight class="button is-small is-warning is-light">Highlight</button>
+    </div>
+    <p data-selection-status class="is-size-7 has-text-grey" role="status" hidden></p>
 
     <dialog data-delete-dialog class="dyno-dialog dyno-dialog-sm">
       <div class="card">
@@ -199,8 +190,8 @@
       <input type="hidden" name="page_path" value="{{ .CurrentPath }}">
       <input type="hidden" name="kind" value="comment">
       <input type="hidden" name="parent_id" data-comment-parent-id>
-      <input type="hidden" name="anchor" data-comment-anchor>
-      <input type="hidden" name="quote" data-comment-quote>
+      <input type="hidden" name="anchor">
+      <input type="hidden" name="quote">
       <div class="card-header"><h3 class="dyno-card-title">Add comment</h3><button type="button" data-comment-editor-cancel class="delete ml-auto" aria-label="Close"></button></div>
       <div class="notification is-info is-light mx-3 mt-3 mb-0 dyno-inline-notice" data-comment-reply hidden>
         <span data-comment-reply-text></span>
@@ -314,7 +305,9 @@
           <strong>{{ .Comment.Author }}</strong>
           <time datetime="{{ .Comment.CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Comment.CreatedAt.Format "2006-01-02 15:04" }}</time>
           {{ if or .Comment.Anchor .Comment.Quote }}
-          <a href="?comment_context={{ .Comment.ID }}{{ if .Comment.Anchor }}#{{ .Comment.Anchor }}{{ end }}" data-comment-context-link>{{ if .Comment.Anchor }}#{{ .Comment.Anchor }}{{ else }}Show in document{{ end }}</a>
+          <a href="?comment_context={{ .Comment.ID }}{{ if .Comment.Anchor }}#{{ .Comment.Anchor }}{{ end }}" data-comment-context-link{{ if .Comment.Anchor }} title="#{{ .Comment.Anchor }}"{{ end }}>Show in document</a>
+          {{ else if not .Comment.ParentID }}
+          <span class="tag is-light">Page note &middot; no location</span>
           {{ end }}
           {{ if .Comment.ParentID }}<span class="tag is-light">RE</span>{{ end }}
         </div>

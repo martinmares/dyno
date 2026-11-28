@@ -52,7 +52,7 @@ func (s *Server) commentsOverviewHandler(w http.ResponseWriter, r *http.Request)
 		s.internalError(w, r, err)
 		return
 	}
-	if isHTMX(r) && r.Header.Get("HX-Target") == "comments-overview-results" {
+	if r.URL.Query().Get("view") == "results" || (isHTMX(r) && r.Header.Get("HX-Target") == "comments-overview-results") {
 		if err := tmpl.ExecuteTemplate(w, "comments-overview-results", view); err != nil {
 			slog.Error("comments overview template error", "err", err)
 		}

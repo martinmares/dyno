@@ -109,6 +109,12 @@
       {{ template "pin-toggle" . }}
       {{ template "pins-button" . }}
       {{ template "comments-overview-button" . }}
+      {{ if .CommentsOverviewURL }}
+      <label class="dyno-annotation-mode dyno-screen-only" title="Toggle annotation mode">
+        <input type="checkbox" role="switch" data-annotation-mode>
+        <span>Annotate</span>
+      </label>
+      {{ end }}
       <!-- GitHub link -->
       {{ if and .Site .Site.GitHubURL }}
       <a href="{{ .Site.GitHubURL }}" target="_blank" rel="noopener" class="button dyno-icon-button is-ghost" aria-label="GitHub">
@@ -221,6 +227,7 @@
   </header>
 
   {{ template "pins-dialog" . }}
+  {{ template "comments-overview-dialog" . }}
   <div id="metadata-filter-dialog-container">{{ template "metadata-filter-dialog" . }}</div>
   <div class="dyno-shell">
     <!-- Sidebar -->

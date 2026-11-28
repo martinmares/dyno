@@ -950,20 +950,41 @@ function isCommentSelectionExcluded(node) {
   ));
 }
 
+const annotationModeKey = 'dyno:annotation-mode';
+let annotationMode = false;
+let annotationSelectionEvents;
+
+function setAnnotationMode(enabled) {
+  annotationMode = enabled;
+  try { sessionStorage.setItem(annotationModeKey, enabled ? 'on' : 'off'); } catch (_) {}
+  const toggle = document.querySelector('[data-annotation-mode]');
+  if (toggle) toggle.checked = enabled;
+  document.dispatchEvent(new Event('dyno:annotation-mode'));
+}
+
+document.addEventListener('DOMContentLoaded', function () {
+  const toggle = document.querySelector('[data-annotation-mode]');
+  if (!toggle) return;
+  try { annotationMode = sessionStorage.getItem(annotationModeKey) === 'on'; } catch (_) {}
+  setAnnotationMode(annotationMode);
+  toggle.addEventListener('change', () => setAnnotationMode(toggle.checked));
+});
+
 function initComments() {
+  if (!document.querySelector('[data-comments-root][data-comments-init]')) annotationSelectionEvents?.abort();
   document.querySelectorAll('[data-comments-root]:not([data-comments-init])').forEach(function (root) {
     root.setAttribute('data-comments-init', '1');
     const form = root.querySelector('[data-comments-form]');
-    const actionDialog = root.querySelector('[data-selection-actions-dialog]');
+    const selectionActions = root.querySelector('[data-selection-actions]');
+    const selectionStatus = root.querySelector('[data-selection-status]');
     const editorDialog = root.querySelector('[data-comment-editor-dialog]');
     const deleteDialog = root.querySelector('[data-delete-dialog]');
     const deleteCancel = root.querySelector('[data-delete-cancel]');
     const deleteConfirm = root.querySelector('[data-delete-confirm]');
-    const preview = root.querySelector('[data-selection-preview]');
     const selectionBox = root.querySelector('[data-comment-selection]');
     const selectionText = root.querySelector('[data-comment-selection-text]');
-    const quoteInput = root.querySelector('[data-comment-quote]');
-    const anchorInput = root.querySelector('[data-comment-anchor]');
+    const quoteInput = form?.elements.namedItem('quote');
+    const anchorInput = form?.elements.namedItem('anchor');
     const parentInput = root.querySelector('[data-comment-parent-id]');
     const authorInput = form && form.querySelector('input[name="author"]');
     const clearBtn = root.querySelector('[data-comment-clear-selection]');
@@ -974,7 +995,6 @@ function initComments() {
     const textarea = form && form.querySelector('textarea[name="body"]');
     let commentEditor = null;
     let selectedRange = null;
-    let selectedText = '';
     let selectedQuote = '';
     let selectedAnchor = '';
     let editingID = '';
@@ -1022,8 +1042,8 @@ function initComments() {
     }
 
     function clearSelection() {
+      hideSelectionActions();
       selectedRange = null;
-      selectedText = '';
       selectedQuote = '';
       selectedAnchor = '';
       if (quoteInput) quoteInput.value = '';
@@ -1040,6 +1060,8 @@ function initComments() {
 
     function setReply(id, author) {
       if (!parentInput) return;
+      clearSelection();
+      editingID = ''; editingKind = '';
       parentInput.value = id || '';
       if (replyText) replyText.textContent = 'RE: ' + (author || id || 'comment');
       if (replyBox) replyBox.hidden = false;
@@ -1061,42 +1083,80 @@ function initComments() {
       return '';
     }
 
+    function hideSelectionActions() {
+      selectionActions.hidePopover?.();
+      selectionActions.hidden = true;
+    }
+
+    function showSelectionActions(range) {
+      const rect = range.getBoundingClientRect();
+      if ((!rect.width && !rect.height) || rect.bottom < 0 || rect.top > window.innerHeight) {
+        hideSelectionActions();
+        return;
+      }
+      selectionActions.hidden = false;
+      if (selectionActions.showPopover && !selectionActions.matches(':popover-open')) selectionActions.showPopover();
+      const width = selectionActions.offsetWidth;
+      const height = selectionActions.offsetHeight;
+      const x = (rect.left + rect.right - width) / 2;
+      const y = rect.top >= height + 16 ? rect.top - height - 8 : rect.bottom + 8;
+      selectionActions.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + 'px';
+      selectionActions.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + 'px';
+    }
+
     function captureSelection(event) {
-      if (!article || !quoteInput || !anchorInput) return;
+      if (!annotationMode || !article || !quoteInput || !anchorInput) return;
       // Editors may leave a previous article selection intact while handling their own selection.
       if (document.querySelector('dialog[open]:not(#document-expanded)') ||
           isCommentSelectionExcluded(event && event.target) ||
-          isCommentSelectionExcluded(document.activeElement)) return;
+          isCommentSelectionExcluded(document.activeElement)) return hideSelectionActions();
       const sel = window.getSelection();
-      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return hideSelectionActions();
       const range = sel.getRangeAt(0);
       if (isCommentSelectionExcluded(range.startContainer) ||
           isCommentSelectionExcluded(range.endContainer) ||
-          isCommentSelectionExcluded(range.commonAncestorContainer)) return;
-      if (!article.contains(range.commonAncestorContainer)) return;
-      if (root.contains(range.commonAncestorContainer)) return;
+          isCommentSelectionExcluded(range.commonAncestorContainer)) return hideSelectionActions();
+      if (!article.contains(range.commonAncestorContainer)) return hideSelectionActions();
       const text = sel.toString().trim();
-      if (!text) return;
+      if (!text) return hideSelectionActions();
       selectedRange = range.cloneRange();
-      selectedText = text;
       selectedQuote = text.length > 500 ? text.slice(0, 500) : text;
       selectedAnchor = nearestHeadingID(range.startContainer);
-      if (preview) preview.textContent = selectedQuote;
-      if (actionDialog && !actionDialog.open) actionDialog.showModal();
+      showSelectionActions(selectedRange);
     }
 
-    if (window.dynoCommentsMouseupHandler) {
-      document.removeEventListener('mouseup', window.dynoCommentsMouseupHandler);
+    annotationSelectionEvents = new AbortController();
+    const { signal } = annotationSelectionEvents;
+    let selectionTimer;
+    function cancelSelectionCapture() { clearTimeout(selectionTimer); }
+    signal.addEventListener('abort', cancelSelectionCapture);
+    document.addEventListener('selectionchange', function () {
+      cancelSelectionCapture();
+      if (annotationMode && !selectionActions.contains(document.activeElement)) selectionTimer = setTimeout(captureSelection, 150);
+    }, { signal });
+    document.addEventListener('mouseup', function (event) {
+      if (selectionActions.contains(event.target)) return;
+      cancelSelectionCapture();
+      captureSelection(event);
+    }, { signal });
+    selectionActions.addEventListener('pointerdown', event => event.preventDefault());
+    document.addEventListener('scroll', function () {
+      if (!selectionActions.hidden) showSelectionActions(selectedRange);
+    }, { capture: true, passive: true, signal });
+    function dismissAnnotationSelection() {
+      cancelSelectionCapture();
+      hideSelectionActions();
+      if (editingKind === 'highlight') {
+        editingID = ''; editingKind = '';
+        selectionStatus.hidden = true;
+      }
     }
-    if (window.dynoCommentsKeyupHandler) {
-      document.removeEventListener('keyup', window.dynoCommentsKeyupHandler);
-    }
-    window.dynoCommentsMouseupHandler = captureSelection;
-    window.dynoCommentsKeyupHandler = function (e) {
-      if (e.key === 'Shift' || e.key.startsWith('Arrow')) captureSelection(e);
-    };
-    document.addEventListener('mouseup', window.dynoCommentsMouseupHandler);
-    document.addEventListener('keyup', window.dynoCommentsKeyupHandler);
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') dismissAnnotationSelection();
+    }, { signal });
+    document.addEventListener('dyno:annotation-mode', function () {
+      if (!annotationMode) dismissAnnotationSelection();
+    }, { signal });
     if (clearBtn) {
       clearBtn.addEventListener('click', clearSelection);
     }
@@ -1113,59 +1173,55 @@ function initComments() {
       if (commentEditor) commentEditor.value('');
       openEditor();
     });
-    const actionCancel = root.querySelector('[data-selection-cancel]');
-    if (actionCancel) actionCancel.addEventListener('click', function () { actionDialog.close(); editingID = ''; editingKind = ''; });
     const actionComment = root.querySelector('[data-selection-comment]');
     if (actionComment) actionComment.addEventListener('click', function () {
+      if (selectionActions.hidden || !selectedQuote) return;
+      editingID = ''; editingKind = '';
+      clearReply();
+      if (commentEditor) commentEditor.value('');
+      else if (textarea) textarea.value = '';
       quoteInput.value = selectedQuote;
       anchorInput.value = selectedAnchor;
       if (selectionText) selectionText.textContent = selectedQuote;
       if (selectionBox) selectionBox.hidden = false;
-      actionDialog.close();
+      hideSelectionActions();
+      selectionStatus.hidden = true;
       openEditor();
     });
     const actionHighlight = root.querySelector('[data-selection-highlight]');
     if (actionHighlight) actionHighlight.addEventListener('click', function () {
+      if (selectionActions.hidden || !selectedQuote || !form) return;
+      const range = selectedRange;
+      const highlightID = editingKind === 'highlight' ? editingID : '';
       const data = new FormData();
       data.set('page_path', root.dataset.pagePath || '');
       data.set('kind', 'highlight');
       data.set('quote', selectedQuote);
       data.set('anchor', selectedAnchor);
       actionHighlight.disabled = true;
-      const method = editingKind === 'highlight' && editingID ? 'PATCH' : 'POST';
-      const endpoint = method === 'PATCH' ? annotationURL(root, editingID) : form.action;
+      hideSelectionActions();
+      selectionStatus.hidden = true;
+      const method = highlightID ? 'PATCH' : 'POST';
+      const endpoint = highlightID ? annotationURL(root, highlightID) : form.action;
       fetch(endpoint, { method: method, body: data, headers: { 'Accept': 'application/json' } })
         .then(function (res) { if (!res.ok) throw new Error('highlight failed'); return res.json(); })
         .then(function (highlight) {
-          if (editingID) removeHighlightMarks(editingID);
-          if (selectedRange) markCommentRange(selectedRange, highlight.id);
-          if (!editingID) appendSavedHighlight(root, highlight);
-          actionDialog.close();
-          if (editingID) {
-            const row = root.querySelector('[data-highlight-row="' + CSS.escape(editingID) + '"] p');
+          if (highlightID) removeHighlightMarks(highlightID);
+          if (range) markCommentRange(range, highlight.id);
+          if (!highlightID) appendSavedHighlight(root, highlight);
+          if (highlightID) {
+            const row = root.querySelector('[data-highlight-row="' + CSS.escape(highlightID) + '"] p');
             if (row) { row.textContent = highlight.quote; row.title = highlight.quote; }
           }
-          editingID = ''; editingKind = '';
-        })
-        .finally(function () { actionHighlight.disabled = false; });
-    });
-    const actionCopy = root.querySelector('[data-selection-copy]');
-    if (actionCopy) actionCopy.addEventListener('click', function () {
-      if (!selectedText) return;
-      actionCopy.disabled = true;
-      copyTextToClipboard(selectedText)
-        .then(function () {
-          actionDialog.close();
+          if (highlightID && editingKind === 'highlight' && editingID === highlightID) {
+            editingID = ''; editingKind = '';
+          }
         })
         .catch(function () {
-          actionCopy.textContent = 'Copy failed';
+          selectionStatus.textContent = 'Could not save highlight. Select the text to try again.';
+          selectionStatus.hidden = false;
         })
-        .finally(function () {
-          setTimeout(function () {
-            actionCopy.disabled = false;
-            actionCopy.textContent = 'Copy to clipboard';
-          }, 600);
-        });
+        .finally(function () { actionHighlight.disabled = false; });
     });
     root.addEventListener('click', function (event) {
       const contextLink = event.target.closest('[data-comment-context-link]');
@@ -1189,9 +1245,12 @@ function initComments() {
         editingID = edit.dataset.annotationEdit || '';
         editingKind = edit.dataset.annotationKind || '';
         if (editingKind === 'highlight') {
+          clearSelection();
+          setAnnotationMode(true);
           const mark = document.querySelector('[data-highlight-mark="' + CSS.escape(editingID) + '"]');
           if (mark) mark.scrollIntoView({ block: 'center', behavior: 'smooth' });
-          edit.textContent = 'Select new text…';
+          selectionStatus.textContent = 'Select new text, then choose Highlight to update it. Press Escape to cancel.';
+          selectionStatus.hidden = false;
           return;
         }
         clearSelection(); clearReply();
@@ -1267,36 +1326,6 @@ function initComments() {
         });
       });
     }
-  });
-}
-
-function copyTextToClipboard(text) {
-  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-    return navigator.clipboard.writeText(text).catch(function () {
-      return copyTextWithLegacyFallback(text);
-    });
-  }
-  return copyTextWithLegacyFallback(text);
-}
-
-function copyTextWithLegacyFallback(text) {
-  return new Promise(function (resolve, reject) {
-    const copyArea = document.createElement('textarea');
-    copyArea.value = text;
-    copyArea.setAttribute('readonly', '');
-    copyArea.style.position = 'fixed';
-    copyArea.style.opacity = '0';
-    document.body.appendChild(copyArea);
-    copyArea.select();
-    let copied = false;
-    try {
-      copied = document.execCommand('copy');
-    } catch (_) {
-      copied = false;
-    }
-    copyArea.remove();
-    if (copied) resolve();
-    else reject(new Error('clipboard unavailable'));
   });
 }
 
@@ -2293,6 +2322,67 @@ function initPinnedDocuments() {
 }
 
 document.addEventListener('DOMContentLoaded', initPinnedDocuments);
+
+function initCommentsOverview() {
+  const dialog = document.getElementById('comments-overview-dialog');
+  if (!dialog?.showModal) return;
+  const form = dialog.querySelector('[data-comments-overview-search]');
+  const input = form.elements.q;
+  const results = dialog.querySelector('[data-comments-overview-results]');
+  const status = dialog.querySelector('[data-comments-overview-status]');
+  let timer, request;
+
+  function stopLoading() {
+    clearTimeout(timer);
+    request?.abort();
+  }
+
+  async function load() {
+    stopLoading();
+    const controller = new AbortController();
+    request = controller;
+    const url = new URL(form.action);
+    url.searchParams.set('view', 'results');
+    url.searchParams.set('q', input.value);
+    status.textContent = 'Loading comments...';
+    status.hidden = false;
+    results.setAttribute('aria-busy', 'true');
+    try {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) throw new Error('Could not load comments');
+      const html = await response.text();
+      if (controller.signal.aborted) return;
+      results.innerHTML = html;
+      status.hidden = true;
+    } catch (_) {
+      if (controller.signal.aborted) return;
+      status.textContent = 'Could not load comments. Press Enter to try again.';
+    } finally {
+      if (request === controller) results.removeAttribute('aria-busy');
+    }
+  }
+
+  document.querySelectorAll('[data-comments-overview-open]').forEach(link => {
+    link.addEventListener('click', event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      if (dialog.open) return;
+      results.replaceChildren();
+      dialog.showModal();
+      load();
+    });
+  });
+  input.addEventListener('input', () => {
+    stopLoading();
+    timer = setTimeout(load, 300);
+  });
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    load();
+  });
+  dialog.addEventListener('close', stopLoading);
+}
+document.addEventListener('DOMContentLoaded', initCommentsOverview);
 
 function initMetadataFilters() {
   let restoreFocus = false;

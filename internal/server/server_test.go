@@ -394,10 +394,14 @@ func TestPageCommentsCanBeAddedAndRendered(t *testing.T) {
 	if first.DocumentID != "home" {
 		t.Fatalf("comment used wrong document identity: %#v", first)
 	}
-	for _, want := range []string{"Reply", "Edit", "Delete", "data-comment-context-link", `href="?comment_context=` + first.ID + `#intro"`} {
+	for _, want := range []string{"Reply", "Edit", "Delete", "Show in document", "data-comment-context-link", `href="?comment_context=` + first.ID + `#intro"`} {
 		if !strings.Contains(first.CommentHTML, want) {
 			t.Fatalf("expected %q in comment html, got: %s", want, first.CommentHTML)
 		}
+	}
+	noteHTML, err := srv.renderCommentHTML(comments.Comment{ID: "page-note", Body: "General note"})
+	if err != nil || !strings.Contains(string(noteHTML), "no location") || strings.Contains(string(noteHTML), "data-comment-context-link") {
+		t.Fatalf("page note must show that no location is available: %s, %v", noteHTML, err)
 	}
 
 	highlightForm := strings.NewReader("page_path=/&kind=highlight&quote=Welcome")

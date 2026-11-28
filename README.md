@@ -544,12 +544,16 @@ comments:
 
 Each commentable document must contain that field, for example `comment_id: architecture-123`. If an auth proxy sets `X-Auth-Request-User`, `X-Forwarded-User`, or `Remote-User`, dyno uses that as the author; otherwise the form author field is used.
 
-Selecting rendered text opens an action dialog for adding a comment, creating a highlight, or cancelling. Highlights remain visible in the document and are also listed below the comments with `Go to` and `Delete` actions.
+The reader's **Annotate** switch is off by default and remembered in the current
+browser tab. While it is on, selecting rendered text shows a small toolbar with
+**Comment** and **Highlight**. While it is off, selecting and copying text works
+normally. Existing notes and highlights remain available in both modes.
 
 Annotation management is disabled by default. Use `--comments-management author` with trusted OAuth proxy headers to let users edit and delete their own comments and delete their own highlights. Use `--comments-management all` for explicit local/admin access to every annotation. Updates and deletions remain append-only JSONL events.
 
 With `--enable-comments`, the **Local comments** icon in the reader, search and
-Explorer menus opens `/_comments` (under `base_path` when configured). It lists
+Explorer menus opens a dialog with collapsible document groups. The same list
+is also available at `/_comments` (under `base_path` when configured). It lists
 current comments and replies from the configured `--comments-file`, grouped by
 document with the most recently active documents first. Search covers document
 titles and paths, comment text, quotes and authors, ignoring case and accents.

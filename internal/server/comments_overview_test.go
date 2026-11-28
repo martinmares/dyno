@@ -86,6 +86,9 @@ func TestCommentsOverviewRouteMenuAndSearch(t *testing.T) {
 				if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `href="`+base+`/_comments"`) || !strings.Contains(rec.Body.String(), `aria-label="Local comments"`) {
 					t.Fatalf("missing menu entry on %s, status %d", route, rec.Code)
 				}
+				if !strings.Contains(rec.Body.String(), `<dialog id="comments-overview-dialog"`) {
+					t.Fatalf("missing comments dialog on %s", route)
+				}
 			}
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest("GET", base+"/_comments?q=ROZDELENI", nil)
@@ -95,6 +98,17 @@ func TestCommentsOverviewRouteMenuAndSearch(t *testing.T) {
 			body := rec.Body.String()
 			if rec.Code != http.StatusOK || !strings.Contains(body, base+"/guides/api-widget#comment-"+comment.ID) || !strings.Contains(body, "1 of 1 comments") || strings.Contains(body, "<script>alert(1)</script>") || strings.Contains(body, "<html") || rec.Header().Get("Cache-Control") != "no-store" {
 				t.Fatalf("incorrect overview response: %s", body)
+			}
+			for _, query := range []string{"", "&q=ROZDELENI"} {
+				rec = httptest.NewRecorder()
+				srv.Handler().ServeHTTP(rec, httptest.NewRequest("GET", base+"/_comments?view=results"+query, nil))
+				body := rec.Body.String()
+				if rec.Code != http.StatusOK || strings.Contains(body, "<html") ||
+					!strings.Contains(body, `<details class="dyno-pins-group dyno-comments-document"`) ||
+					strings.Contains(body, " open>") != (query != "") ||
+					!strings.Contains(body, base+"/guides/api-widget?comment_context="+comment.ID+"#metrics") {
+					t.Fatalf("incorrect dialog results for %q: %s", query, body)
+				}
 			}
 			if err := store.Delete("api", "/old", comment.ID); err != nil {
 				t.Fatal(err)

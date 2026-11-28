@@ -1,8 +1,35 @@
 {{ define "comments-overview-button" }}
 {{ if .CommentsOverviewURL }}
-<a href="{{ .CommentsOverviewURL }}" class="button dyno-icon-button is-ghost dyno-comments-open" title="Local comments" aria-label="Local comments">
+<a href="{{ .CommentsOverviewURL }}" data-comments-overview-open class="button dyno-icon-button is-ghost dyno-comments-open dyno-screen-only" title="Local comments" aria-label="Local comments" aria-haspopup="dialog" aria-controls="comments-overview-dialog">
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7 9h10M7 13h6M5 3h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9l-6 3V5a2 2 0 0 1 2-2Z"/></svg>
 </a>
+{{ end }}
+{{ end }}
+
+{{ define "comments-overview-dialog" }}
+{{ if .CommentsOverviewURL }}
+<dialog id="comments-overview-dialog" class="dyno-dialog dyno-pins-dialog dyno-screen-only" aria-labelledby="comments-dialog-title">
+  <div class="card">
+    <div class="card-header dyno-pins-header">
+      <div>
+        <h2 id="comments-dialog-title" class="dyno-card-title">Local comments</h2>
+        <p class="dyno-pins-note">Your notes across documents, most recently active first.</p>
+      </div>
+      <form method="dialog"><button type="submit" class="delete" aria-label="Close local comments"></button></form>
+    </div>
+    <form method="get" action="{{ .CommentsOverviewURL }}" class="dyno-pins-tools" data-comments-overview-search>
+      <label for="comments-dialog-query" class="is-sr-only">Search local comments</label>
+      <input id="comments-dialog-query" type="search" name="q" class="input is-small" placeholder="Search documents, comments or authors..." autocomplete="off" autofocus>
+    </form>
+    <div class="dyno-dialog-scroll">
+      <p class="dyno-pins-empty" data-comments-overview-status role="status" hidden></p>
+      <div data-comments-overview-results></div>
+    </div>
+    <div class="dyno-pins-footer">
+      <p class="dyno-pins-note">Read from the configured local comments file.</p>
+    </div>
+  </div>
+</dialog>
 {{ end }}
 {{ end }}
 
@@ -19,22 +46,23 @@
 {{ end }}
 
 {{ define "comments-overview-results" }}
-<p class="dyno-comments-overview-summary">{{ .Shown }}{{ if .Query }} of {{ .Total }}{{ end }} comments &middot; {{ len .Groups }} documents</p>
+<div class="dyno-pins-groups">
+<p class="dyno-comments-overview-summary" role="status">{{ .Shown }}{{ if .Query }} of {{ .Total }}{{ end }} comments &middot; {{ len .Groups }} documents</p>
 {{ if not .Groups }}
 <div class="notification is-light">
   {{ if .Query }}No comments match your search.{{ else }}No local comments yet. Add a note in a document to see it here.{{ end }}
 </div>
 {{ end }}
 {{ range .Groups }}
-<section class="dyno-comments-document card">
-  <header class="dyno-comments-document-header">
-    <div>
-      <h2>{{ if .URL }}<a href="{{ .URL }}">{{ .Title }}</a>{{ else }}{{ .Title }}{{ end }}</h2>
-      <p class="dyno-comments-document-path">{{ .Path }}</p>
-      {{ if not .URL }}<p class="dyno-comments-document-missing">Document unavailable in the current documentation. Your notes are still saved.</p>{{ end }}
-    </div>
-    <span class="tag is-light" aria-label="Comment count">{{ len .Entries }}</span>
-  </header>
+<details class="dyno-pins-group dyno-comments-document" {{ if $.Query }}open{{ end }}>
+  <summary class="dyno-pins-group-header dyno-pins-group-toggle">
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+    <span>{{ .Title }}</span>
+    <small>{{ len .Entries }}</small>
+  </summary>
+  <div class="dyno-comments-document-path">
+    {{ if .URL }}<a href="{{ .URL }}">{{ .Path }}</a>{{ else }}Document unavailable. Your notes are still saved.{{ end }}
+  </div>
   {{ range .Entries }}
   <article class="dyno-comments-overview-note">
     <div class="dyno-comment-meta">
@@ -42,6 +70,7 @@
       <time datetime="{{ .Comment.CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Comment.CreatedAt.Format "2006-01-02 15:04" }}</time>
       {{ if not .Comment.UpdatedAt.IsZero }}<span title="{{ .Comment.UpdatedAt.Format "2006-01-02 15:04" }}">Edited</span>{{ end }}
       {{ if .Comment.ParentID }}<span class="tag is-light">Reply</span>{{ end }}
+      {{ if not (or .Comment.Anchor .Comment.Quote .Comment.ParentID) }}<span class="tag is-light">Page note &middot; no location</span>{{ end }}
     </div>
     {{ if .Comment.Quote }}<blockquote class="dyno-comment-quote">{{ .Comment.Quote }}</blockquote>{{ end }}
     <div class="dyno-prose dyno-prose-sm dyno-comment-body">{{ .BodyHTML }}</div>
@@ -53,6 +82,7 @@
     {{ end }}
   </article>
   {{ end }}
-</section>
+</details>
 {{ end }}
+</div>
 {{ end }}
