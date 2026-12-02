@@ -597,7 +597,8 @@ are preserved; absolute site paths receive `base_path` automatically.
 > Which team will own this service?
 ```
 
-Questions have a question-mark icon and a subtle teal accent in both themes.
+Questions have a plain question-mark icon, a lemon-yellow stripe, and a subtle
+yellow background in both themes.
 The same style is available as `!!! question` in MkDocs syntax.
 
 **MkDocs/PyMdown compatibility:**
