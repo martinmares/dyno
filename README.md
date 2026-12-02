@@ -590,6 +590,16 @@ even when page URLs use simplified names for folders containing spaces or accent
 This also applies to comparison previews and change reports. External image URLs
 are preserved; absolute site paths receive `base_path` automatically.
 
+**Questions for discussion:**
+
+```markdown
+> [!QUESTION]
+> Which team will own this service?
+```
+
+Questions have a question-mark icon and a subtle teal accent in both themes.
+The same style is available as `!!! question` in MkDocs syntax.
+
 **MkDocs/PyMdown compatibility:**
 
 Dyno renders MkDocs admonitions and collapsible details, including nested blocks. `???` starts closed, while `???+` starts open:

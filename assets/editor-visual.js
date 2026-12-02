@@ -42,7 +42,7 @@ function protectBlocks(body) {
       protect(start, i, isAPI ? 'API block' : (language || 'Code') + ' block', isAPI ? 'api' : dynoFences.includes(language) ? 'other' : 'fence');
       continue;
     }
-    if (/^ {0,3}>\s*\[!(?:NOTE|TIP|IMPORTANT|WARNING|WARN|CAUTION|DANGER|INFO)\]/i.test(line)) {
+    if (/^ {0,3}>\s*\[!(?:NOTE|TIP|IMPORTANT|WARNING|WARN|CAUTION|DANGER|INFO|QUESTION)\]/i.test(line)) {
       const start = i++;
       while (i < lines.length && /^ {0,3}>/.test(lines[i])) i++;
       protect(start, i, 'Callout', 'callout');

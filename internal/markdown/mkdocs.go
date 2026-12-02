@@ -27,16 +27,17 @@ var (
 	mkDocsSuperscriptRe = regexp.MustCompile(`\^([A-Za-z0-9][A-Za-z0-9._-]*)\^`)
 
 	mkDocsBlockStyles = map[string]mkDocsBlockStyle{
-		"note":    {Label: "Note", Icon: "💡", Class: "callout-note"},
-		"info":    {Label: "Info", Icon: "ℹ️", Class: "callout-info"},
-		"tip":     {Label: "Tip", Icon: "✓", Class: "callout-tip"},
-		"success": {Label: "Success", Icon: "✓", Class: "callout-tip"},
-		"warning": {Label: "Warning", Icon: "⚠", Class: "callout-warning"},
-		"todo":    {Label: "Todo", Icon: "⚠", Class: "callout-warning"},
-		"danger":  {Label: "Danger", Icon: "✕", Class: "callout-danger"},
-		"failure": {Label: "Failure", Icon: "✕", Class: "callout-danger"},
-		"cite":    {Label: "Quote", Icon: "❝", Class: "callout-note"},
-		"tldr":    {Label: "Summary", Icon: "ℹ️", Class: "callout-info"},
+		"note":     {Label: "Note", Icon: "💡", Class: "callout-note"},
+		"info":     {Label: "Info", Icon: "ℹ️", Class: "callout-info"},
+		"question": {Label: "Question", Icon: "?", Class: "callout-question"},
+		"tip":      {Label: "Tip", Icon: "✓", Class: "callout-tip"},
+		"success":  {Label: "Success", Icon: "✓", Class: "callout-tip"},
+		"warning":  {Label: "Warning", Icon: "⚠", Class: "callout-warning"},
+		"todo":     {Label: "Todo", Icon: "⚠", Class: "callout-warning"},
+		"danger":   {Label: "Danger", Icon: "✕", Class: "callout-danger"},
+		"failure":  {Label: "Failure", Icon: "✕", Class: "callout-danger"},
+		"cite":     {Label: "Quote", Icon: "❝", Class: "callout-note"},
+		"tldr":     {Label: "Summary", Icon: "ℹ️", Class: "callout-info"},
 	}
 
 	mkDocsEmoji = map[string]string{

@@ -141,7 +141,7 @@ func TestRendererGitHubAlertsConsumeMarkerLineBreak(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, kind := range []string{"NOTE", "INFO", "TIP", "IMPORTANT", "WARNING", "WARN", "CAUTION", "DANGER"} {
+	for _, kind := range []string{"NOTE", "INFO", "TIP", "IMPORTANT", "WARNING", "WARN", "CAUTION", "DANGER", "QUESTION"} {
 		t.Run(kind, func(t *testing.T) {
 			res, err := r.RenderString("> [!" + kind + "]\n> First line.\n> Second line.\n>\n> Another paragraph.\n")
 			if err != nil {
@@ -171,6 +171,12 @@ func TestRendererSupportsGitHubAlertTypesAndWarnAlias(t *testing.T) {
 
 > [!WARN]
 > This is a warning.
+
+> [!QUESTION]
+> Who owns this service?
+
+!!! question
+    What needs a decision?
 `)
 	if err != nil {
 		t.Fatal(err)
@@ -178,11 +184,16 @@ func TestRendererSupportsGitHubAlertTypesAndWarnAlias(t *testing.T) {
 	for _, expected := range []string{
 		`class="callout callout-important"`,
 		`class="callout callout-danger"`,
+		`class="callout callout-question"`,
+		`class="callout callout-question mkdocs-admonition mkdocs-admonition-question"`,
 		`class="callout-icon"`,
 		`aria-hidden="true"`,
 		`<span>Important</span>`,
 		`<span>Caution</span>`,
 		`<span>Warning</span>`,
+		`<span>Question</span>`,
+		`<p>Who owns this service?</p>`,
+		`<p>What needs a decision?</p>`,
 	} {
 		if !strings.Contains(res.HTML, expected) {
 			t.Fatalf("expected %q in GitHub alert output, got: %s", expected, res.HTML)

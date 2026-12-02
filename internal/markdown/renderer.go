@@ -651,11 +651,12 @@ func stripTags(s string) string {
 // calloutRe matches a blockquote whose first paragraph starts with [!TYPE]
 // Goldmark renders the marker's line break as <br> when hard wraps are enabled.
 // Consume that break with the marker so it does not become a blank body line.
-var calloutRe = regexp.MustCompile(`(?s)<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|WARN|CAUTION|DANGER|INFO)\](?:<br\s*/?>)?\n?(.*?)</p>(.*?)</blockquote>`)
+var calloutRe = regexp.MustCompile(`(?s)<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|WARN|CAUTION|DANGER|INFO|QUESTION)\](?:<br\s*/?>)?\n?(.*?)</p>(.*?)</blockquote>`)
 
 var calloutMeta = map[string][2]string{
 	"NOTE":      {`<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>`, "callout-note"},
 	"INFO":      {`<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/>`, "callout-info"},
+	"QUESTION":  {`<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 4.1 1.9c-1 .8-1.6 1.1-1.6 2.6m0 2.5v.1"/>`, "callout-question"},
 	"TIP":       {`<path d="M9 18h6m-5 3h4M9 15a6 6 0 1 1 6 0v1H9z"/>`, "callout-tip"},
 	"IMPORTANT": {`<path d="M4 3h16v13h-6l-4 5v-5H4zM12 7v3m0 2v1"/>`, "callout-important"},
 	"WARNING":   {`<path d="M12 3 2 21h20zM12 9v5m0 3v1"/>`, "callout-warning"},

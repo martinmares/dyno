@@ -46,6 +46,7 @@ html {
   --dyno-danger: #c44242;
   --dyno-danger-rgb: 196, 66, 66;
   --dyno-important: #8656cd;
+  --dyno-question: #19716e;
   --dyno-success-bg: color-mix(in srgb, var(--dyno-success) 10%, var(--dyno-surface));
   --dyno-success-border: color-mix(in srgb, var(--dyno-success) 30%, var(--dyno-border));
   --dyno-success-text: var(--dyno-success);
@@ -91,6 +92,7 @@ html {
   --dyno-danger: #f08e8e;
   --dyno-danger-rgb: 240, 142, 142;
   --dyno-important: #ba9bf7;
+  --dyno-question: #7dd3c7;
   --dyno-syntax-string: #a5d6ff;
   --dyno-syntax-number: #79c0ff;
   --dyno-syntax-comment: #8b949e;
@@ -1453,6 +1455,13 @@ pre.chroma:hover .copy-btn {
   --dyno-callout-border: var(--dyno-important);
   --dyno-callout-title: var(--dyno-important);
 }
+
+.callout-question {
+  --dyno-callout-bg: color-mix(in srgb, var(--dyno-question) 9%, var(--dyno-surface));
+  --dyno-callout-border: var(--dyno-question);
+  --dyno-callout-title: var(--dyno-question);
+}
+.dyno-prose .callout-question { background: var(--dyno-callout-bg); }
 
 /* Tip */
 .callout-tip {
