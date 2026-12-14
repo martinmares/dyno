@@ -452,7 +452,7 @@ func TestPageCommentsCanBeAddedAndRendered(t *testing.T) {
 		t.Fatalf("expected page 200, got %d", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{"Comments", "Highlights", "Alicia", "<em>updated</em>", "Selected text", "Bob", "Re: agreed", "RE", `data-comment-highlight`, `data-quote="Welcome"`, `data-annotation-edit`, `data-annotation-delete`, `data-delete-dialog`, "Delete annotation?"} {
+	for _, want := range []string{"Comments", "Highlights", "Alicia", "<em>updated</em>", "Selected text", "Bob", "Re: agreed", "RE", `data-comment-highlight`, `data-quote="Welcome"`, `data-annotation-edit`, `data-annotation-delete`, `data-delete-dialog`, "Delete annotation?", `data-comments-copy-prompt`, `data-comments-source="index.md"`, `data-comment-body="`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("expected %q in rendered page, got: %s", want, body)
 		}

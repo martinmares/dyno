@@ -1224,6 +1224,10 @@ function initComments() {
         .finally(function () { actionHighlight.disabled = false; });
     });
     root.addEventListener('click', function (event) {
+      if (event.target.closest('[data-comments-copy-prompt]')) {
+        copyCommentsPrompt(root);
+        return;
+      }
       const contextLink = event.target.closest('[data-comment-context-link]');
       if (contextLink && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
         if (revealCommentContext(contextLink.closest('.dyno-comment-item'))) event.preventDefault();
@@ -1308,7 +1312,14 @@ function initComments() {
               if (method === 'PATCH') {
             const target = document.getElementById('comment-' + CSS.escape(editingID));
             if (target && comment.comment_html) {
-              target.outerHTML = comment.comment_html;
+              const parser = document.createElement('template');
+              parser.innerHTML = comment.comment_html.trim();
+              const updated = parser.content.firstElementChild;
+              if (updated) {
+                const replies = target.querySelector(':scope > [data-comment-children]');
+                if (replies) updated.appendChild(replies);
+                target.replaceWith(updated);
+              }
             } else if (target) {
               const body = target.querySelector('.dyno-prose');
               if (body) body.innerHTML = comment.body_html || '';
@@ -1439,6 +1450,64 @@ function applyCommentHighlights() {
   });
 }
 
+function formatCommentsPrompt({ title, source, url, comments }) {
+  const quoteLines = text => text.split(/\r?\n/).map(line => '> ' + line).join('\n');
+  const lines = [
+    'Review the local comments below and update the source Markdown document where the requested change is clear. Ask for clarification if a comment or its location is ambiguous. Keep unrelated content unchanged.',
+    '', 'Document: ' + title,
+  ];
+  if (source) lines.push('Source file (relative to documentation root): ' + source);
+  lines.push('Page URL: ' + url);
+  comments.forEach((note, i) => {
+    lines.push('', '### Comment ' + (i + 1) + (note.replyTo ? ' (reply to ' + note.replyTo + ')' : ''));
+    if (note.anchor) lines.push('Section: ' + (note.heading ? note.heading + ' ' : '') + '(#' + note.anchor + ')');
+    if (note.quote) lines.push('Selected text:', quoteLines(note.quote));
+    if (!note.anchor && !note.quote) lines.push('Location: whole document; no passage saved.');
+    lines.push('', 'Comment:', quoteLines(note.body));
+  });
+  return lines.join('\n');
+}
+
+async function copyCommentsPrompt(root) {
+  const status = root.querySelector('[data-comments-copy-status]');
+  const items = Array.from(root.querySelectorAll('[data-comments-list] .dyno-comment-item'));
+  status.hidden = false;
+  if (!items.length) {
+    status.textContent = 'No comments to copy.';
+    return;
+  }
+  const numbers = new Map(items.map((item, index) => [item, index + 1]));
+  const comments = items.map(item => {
+    const parent = item.parentElement.closest('.dyno-comment-item');
+    let context = item;
+    while (context && !context.dataset.commentAnchor && !context.dataset.commentQuote) {
+      context = context.parentElement.closest('.dyno-comment-item');
+    }
+    const anchor = context?.dataset.commentAnchor || '';
+    const heading = anchor && document.getElementById(anchor)?.closest('h1,h2,h3,h4,h5,h6');
+    return {
+      anchor, heading: heading ? heading.textContent.trim() : '',
+      quote: context?.dataset.commentQuote || '',
+      body: item.dataset.commentBody || '',
+      replyTo: numbers.get(parent),
+    };
+  });
+  const url = new URL(window.location.href);
+  url.search = '';
+  url.hash = '';
+  try {
+    await navigator.clipboard.writeText(formatCommentsPrompt({
+      title: root.dataset.commentsTitle || root.dataset.pagePath,
+      source: root.dataset.commentsSource,
+      url: url.href,
+      comments,
+    }));
+    status.textContent = 'AI prompt copied to clipboard.';
+  } catch (_) {
+    status.textContent = 'Could not copy the AI prompt. Check clipboard permissions and try again.';
+  }
+}
+
 function appendSavedComment(root, comment) {
   const html = comment.comment_html || '';
   if (!html) return;
@@ -1464,7 +1533,7 @@ function appendSavedComment(root, comment) {
       list.appendChild(item);
     }
   } else {
-    const empty = list.querySelector('p');
+    const empty = list.querySelector('[data-comments-empty]');
     if (empty) empty.remove();
     list.appendChild(item);
   }
