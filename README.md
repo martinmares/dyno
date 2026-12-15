@@ -562,6 +562,10 @@ links working after a page is renamed; notes for unavailable documents remain
 visible without a link. Deleted comments and standalone highlights are omitted.
 This is a read-only overview and does not require comment-management permissions.
 
+On the document page, `Resolve` and `Reopen` use the same permissions as editing
+a comment. Resolved comments remain visible and are omitted when copying comments
+as an AI prompt.
+
 ## Writing content
 
 Place Markdown files inside `site/`. The sidebar is built automatically from the directory structure.

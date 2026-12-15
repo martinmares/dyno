@@ -157,6 +157,9 @@ func NewLibrary(cfg LibraryConfig, staticFS fs.FS, books []*library.Book, render
 			ls.mux.HandleFunc(postPattern, func(w http.ResponseWriter, r *http.Request) {
 				ls.servers[slug].mux.ServeHTTP(w, r)
 			})
+			ls.mux.HandleFunc("PATCH "+bookBasePath+"/_comments/{id}", func(w http.ResponseWriter, r *http.Request) {
+				ls.servers[slug].mux.ServeHTTP(w, r)
+			})
 		}
 		slog.Info("registered book", "slug", book.Slug, "path", bookBasePath, "pages", book.PageCount)
 	}

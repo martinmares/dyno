@@ -1228,6 +1228,11 @@ function initComments() {
         copyCommentsPrompt(root);
         return;
       }
+      const resolve = event.target.closest('[data-comment-resolve]');
+      if (resolve) {
+        changeCommentResolution(root, resolve);
+        return;
+      }
       const contextLink = event.target.closest('[data-comment-context-link]');
       if (contextLink && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
         if (revealCommentContext(contextLink.closest('.dyno-comment-item'))) event.preventDefault();
@@ -1312,14 +1317,7 @@ function initComments() {
               if (method === 'PATCH') {
             const target = document.getElementById('comment-' + CSS.escape(editingID));
             if (target && comment.comment_html) {
-              const parser = document.createElement('template');
-              parser.innerHTML = comment.comment_html.trim();
-              const updated = parser.content.firstElementChild;
-              if (updated) {
-                const replies = target.querySelector(':scope > [data-comment-children]');
-                if (replies) updated.appendChild(replies);
-                target.replaceWith(updated);
-              }
+              replaceCommentItem(target, comment.comment_html);
             } else if (target) {
               const body = target.querySelector('.dyno-prose');
               if (body) body.innerHTML = comment.body_html || '';
@@ -1450,6 +1448,41 @@ function applyCommentHighlights() {
   });
 }
 
+function replaceCommentItem(target, html) {
+  const parser = document.createElement('template');
+  parser.innerHTML = html.trim();
+  const updated = parser.content.firstElementChild;
+  if (!updated) return null;
+  const replies = target.querySelector(':scope > [data-comment-children]');
+  if (replies) updated.appendChild(replies);
+  target.replaceWith(updated);
+  return updated;
+}
+
+async function changeCommentResolution(root, button) {
+  const item = button.closest('.dyno-comment-item');
+  const id = item.id.slice('comment-'.length);
+  const status = root.querySelector('[data-comments-copy-status]');
+  button.disabled = true;
+  try {
+    const response = await fetch(annotationURL(root, id), {
+      method: 'PATCH',
+      body: new URLSearchParams({ resolved: button.dataset.commentResolve }),
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) throw new Error('Comment resolution failed');
+    const comment = await response.json();
+    const updated = replaceCommentItem(item, comment.comment_html);
+    updated?.querySelector('[data-comment-resolve]')?.focus({ preventScroll: true });
+    status.textContent = comment.resolved ? 'Comment resolved.' : 'Comment reopened.';
+  } catch (_) {
+    status.textContent = 'Could not change the comment status.';
+  } finally {
+    status.hidden = false;
+    button.disabled = false;
+  }
+}
+
 function formatCommentsPrompt({ title, source, url, comments }) {
   const quoteLines = text => text.split(/\r?\n/).map(line => '> ' + line).join('\n');
   const lines = [
@@ -1470,10 +1503,11 @@ function formatCommentsPrompt({ title, source, url, comments }) {
 
 async function copyCommentsPrompt(root) {
   const status = root.querySelector('[data-comments-copy-status]');
-  const items = Array.from(root.querySelectorAll('[data-comments-list] .dyno-comment-item'));
+  const items = Array.from(root.querySelectorAll('[data-comments-list] .dyno-comment-item'))
+    .filter(item => item.dataset.commentResolved === undefined);
   status.hidden = false;
   if (!items.length) {
-    status.textContent = 'No comments to copy.';
+    status.textContent = 'No open comments to copy.';
     return;
   }
   const numbers = new Map(items.map((item, index) => [item, index + 1]));

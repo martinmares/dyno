@@ -139,7 +139,7 @@
         <p class="has-text-grey is-size-7 mb-0">Add a note about the whole document, or select text to attach a comment to a specific place.</p>
       </div>
       <span data-comments-count class="tag is-light">{{ len .Comments }}</span>
-      <button type="button" class="button dyno-icon-button is-ghost dyno-screen-only" data-comments-copy-prompt aria-label="Copy comments as AI prompt" title="Copy comments as AI prompt">
+      <button type="button" class="button dyno-icon-button is-ghost dyno-screen-only" data-comments-copy-prompt aria-label="Copy comments as AI prompt" title="Copy open comments as AI prompt">
         <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path stroke-linecap="round" d="M16 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h2"/></svg>
       </button>
       <button type="button" data-comment-new class="button">Add comment</button>
@@ -304,7 +304,7 @@
 
 {{ define "comment-tree" }}
   {{ range .Nodes }}
-  <article id="comment-{{ .Comment.ID }}" class="dyno-comment-item" data-comment-anchor="{{ .Comment.Anchor }}" data-comment-quote="{{ .Comment.Quote }}" data-comment-body="{{ .Comment.Body }}">
+  <article id="comment-{{ .Comment.ID }}" class="dyno-comment-item" data-comment-anchor="{{ .Comment.Anchor }}" data-comment-quote="{{ .Comment.Quote }}" data-comment-body="{{ .Comment.Body }}"{{ if .Comment.Resolved }} data-comment-resolved{{ end }}>
     <div class="dyno-comment-layout">
       <div class="dyno-comment-content">
         <div class="dyno-comment-meta">
@@ -316,6 +316,7 @@
           <span class="tag is-light">Page note &middot; no location</span>
           {{ end }}
           {{ if .Comment.ParentID }}<span class="tag is-light">RE</span>{{ end }}
+          {{ if .Comment.Resolved }}<span class="tag is-success is-light">Resolved</span>{{ end }}
         </div>
         {{ if .Comment.Quote }}
         <blockquote class="dyno-comment-quote">{{ .Comment.Quote }}</blockquote>
@@ -337,6 +338,7 @@
         Reply
       </button>
       {{ if $.Management }}
+      <button type="button" class="button is-small is-ghost" data-comment-resolve="{{ if .Comment.Resolved }}false{{ else }}true{{ end }}">{{ if .Comment.Resolved }}Reopen{{ else }}Resolve{{ end }}</button>
       <button type="button" data-annotation-edit="{{ .Comment.ID }}" data-annotation-kind="comment" data-annotation-body="{{ .Comment.Body }}" data-annotation-author="{{ .Comment.Author }}" class="button is-small is-ghost">Edit</button>
       <button type="button" data-annotation-delete="{{ .Comment.ID }}" class="button is-small is-danger is-light">Delete</button>
       {{ end }}

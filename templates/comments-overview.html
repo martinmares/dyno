@@ -70,6 +70,7 @@
       <time datetime="{{ .Comment.CreatedAt.Format "2006-01-02T15:04:05Z07:00" }}">{{ .Comment.CreatedAt.Format "2006-01-02 15:04" }}</time>
       {{ if not .Comment.UpdatedAt.IsZero }}<span title="{{ .Comment.UpdatedAt.Format "2006-01-02 15:04" }}">Edited</span>{{ end }}
       {{ if .Comment.ParentID }}<span class="tag is-light">Reply</span>{{ end }}
+      {{ if .Comment.Resolved }}<span class="tag is-success is-light">Resolved</span>{{ end }}
       {{ if not (or .Comment.Anchor .Comment.Quote .Comment.ParentID) }}<span class="tag is-light">Page note &middot; no location</span>{{ end }}
     </div>
     {{ if .Comment.Quote }}<blockquote class="dyno-comment-quote">{{ .Comment.Quote }}</blockquote>{{ end }}

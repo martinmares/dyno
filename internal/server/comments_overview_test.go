@@ -72,6 +72,49 @@ func TestCommentsOverviewGroupsByCurrentDocumentIdentityAndFindsCzech(t *testing
 	}
 }
 
+func TestCommentResolveAndReopenPreservesContent(t *testing.T) {
+	srv, store := commentsOverviewServer(t, "/docs")
+	page := "/docs/guides/api-widget"
+	item, err := store.Add(comments.Comment{DocumentID: "api", PagePath: page, Author: "Alice", Body: "Keep this text", Anchor: "metrics", Quote: "Metrics text."})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.commentsManagement = "author"
+	patch := func(value, author string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPatch, "/docs/_comments/"+item.ID+"?page_path="+page, strings.NewReader("resolved="+value))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.Header.Set("X-Auth-Request-User", author)
+		rec := httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, req)
+		return rec
+	}
+	if rec := patch("true", "Bob"); rec.Code != http.StatusForbidden {
+		t.Fatalf("wrong author must not resolve the comment: %d", rec.Code)
+	}
+	if rec := patch("maybe", "Alice"); rec.Code != http.StatusBadRequest {
+		t.Fatalf("invalid resolution must be rejected: %d", rec.Code)
+	}
+	for _, step := range []struct {
+		value, action string
+		resolved      bool
+	}{{"true", "Reopen", true}, {"false", "Resolve", false}} {
+		rec := patch(step.value, "Alice")
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), step.action) {
+			t.Fatalf("unexpected %s response: %d %s", step.value, rec.Code, rec.Body.String())
+		}
+		items, err := store.List("api", page)
+		if err != nil || len(items) != 1 || items[0].Resolved != step.resolved || items[0].Body != item.Body || items[0].Anchor != item.Anchor || items[0].Quote != item.Quote {
+			t.Fatalf("resolution changed comment content or was not saved: %#v, %v", items, err)
+		}
+		rec = httptest.NewRecorder()
+		srv.Handler().ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/docs/_comments?view=results", nil))
+		if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), ">Resolved</span>") != step.resolved {
+			t.Fatalf("overview did not reflect resolution: %s", rec.Body.String())
+		}
+	}
+}
+
 func TestCommentsOverviewRouteMenuAndSearch(t *testing.T) {
 	for _, base := range []string{"", "/docs"} {
 		t.Run(base, func(t *testing.T) {

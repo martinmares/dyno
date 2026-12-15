@@ -14,6 +14,7 @@ test('exports the live document notes, source location and replies as an AI prom
   };
   const reply = { dataset: { commentBody: 'Use the latest version.' }, parentElement: { closest: () => first } };
   const note = { dataset: { commentBody: 'Improve the introduction.' }, parentElement: top };
+  const resolved = { dataset: { commentResolved: '', commentBody: 'Already done.' }, parentElement: top };
   const status = { hidden: true };
   let copied;
   const context = vm.createContext({
@@ -26,7 +27,7 @@ test('exports the live document notes, source location and replies as an AI prom
   const root = {
     dataset: { commentsTitle: 'Example', commentsSource: 'Design/Example.md' },
     querySelector: () => status,
-    querySelectorAll: () => [first, reply, note],
+    querySelectorAll: () => [first, resolved, reply, note],
   };
   await context.copyCommentsPrompt(root);
   assert.match(copied, /Source file \(relative to documentation root\): Design\/Example\.md/);
@@ -36,8 +37,9 @@ test('exports the live document notes, source location and replies as an AI prom
   assert.match(copied, /> Add a \*\*sample\*\*\.\n> \n> Explain placement\./);
   assert.match(copied, /Comment 2 \(reply to 1\)\nSection: Monitoring/);
   assert.match(copied, /Comment 3\nLocation: whole document; no passage saved\./);
+  assert.doesNotMatch(copied, /Already done/);
   assert.equal(status.textContent, 'AI prompt copied to clipboard.');
-  root.querySelectorAll = () => [];
+  root.querySelectorAll = () => [resolved];
   await context.copyCommentsPrompt(root);
-  assert.equal(status.textContent, 'No comments to copy.');
+  assert.equal(status.textContent, 'No open comments to copy.');
 });

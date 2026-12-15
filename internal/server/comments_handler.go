@@ -141,7 +141,14 @@ func (s *Server) updateCommentHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid form", http.StatusBadRequest)
 		return
 	}
-	if item.Kind == "highlight" {
+	if r.PostForm.Has("resolved") {
+		value := r.PostForm.Get("resolved")
+		if item.Kind == "highlight" || (value != "true" && value != "false") {
+			http.Error(w, "invalid comment resolution", http.StatusBadRequest)
+			return
+		}
+		item.Resolved = value == "true"
+	} else if item.Kind == "highlight" {
 		item.Quote = strings.TrimSpace(r.FormValue("quote"))
 		item.Anchor = strings.TrimSpace(r.FormValue("anchor"))
 	} else {
