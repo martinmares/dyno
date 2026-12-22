@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	charmlog "github.com/charmbracelet/log"
+	charmlog "charm.land/log/v2"
 	"github.com/mares/dyno/internal/mcp"
 	"github.com/mares/dyno/internal/mcpengine"
 	"github.com/spf13/cobra"

@@ -14,7 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	charmlog "github.com/charmbracelet/log"
+	charmlog "charm.land/log/v2"
 	"github.com/mares/dyno/internal/comments"
 	"github.com/mares/dyno/internal/config"
 	"github.com/mares/dyno/internal/gitrepo"
@@ -55,6 +55,7 @@ func main() {
 		enableComments     bool
 		interactiveTables  bool
 		commentsFile       string
+		commentIDField     string
 		commentsManagement string
 		logFormat          string
 	)
@@ -74,7 +75,7 @@ func main() {
 					return fmt.Errorf("--library cannot be combined with --git-repo-site; add the repository to dyno-library.yaml instead")
 				}
 			}
-			return run(sites, gitRepos, workDir, libraryFile, port, dev, edit, watch, enableComments, interactiveTables, commentsFile, commentsManagement, logFormat, explore)
+			return run(sites, gitRepos, workDir, libraryFile, port, dev, edit, watch, enableComments, interactiveTables, commentsFile, strings.TrimSpace(commentIDField), commentsManagement, logFormat, explore)
 		},
 	}
 
@@ -90,6 +91,7 @@ func main() {
 	root.Flags().BoolVar(&enableComments, "enable-comments", false, "Enable page comments")
 	root.Flags().BoolVar(&interactiveTables, "interactive-tables", false, "Force sorting and filtering for all Markdown tables, overriding front matter")
 	root.Flags().StringVar(&commentsFile, "comments-file", "", "JSONL file for comments (default: <site-root>/.dyno-comments.jsonl)")
+	root.Flags().StringVar(&commentIDField, "comments-document-id-field", "", "Frontmatter field for stable comment document IDs (overrides dyno.yaml)")
 	root.Flags().StringVar(&commentsManagement, "comments-management", "disabled", "Comment management: disabled, author, or all")
 	root.Flags().StringVar(&logFormat, "log-format", "text", "Log format: text or json")
 	root.AddCommand(newBrowseCommand())
@@ -100,7 +102,7 @@ func main() {
 	}
 }
 
-func run(sites, gitRepos []string, workDir, libraryFile, port string, dev, edit, watch, enableComments, interactiveTables bool, commentsFile, commentsManagement, logFormat string, explore bool) error {
+func run(sites, gitRepos []string, workDir, libraryFile, port string, dev, edit, watch, enableComments, interactiveTables bool, commentsFile, commentIDField, commentsManagement, logFormat string, explore bool) error {
 	setupLogger(logFormat)
 	commentsManagement = strings.ToLower(strings.TrimSpace(commentsManagement))
 	if commentsManagement != "disabled" && commentsManagement != "author" && commentsManagement != "all" {
@@ -252,16 +254,16 @@ func run(sites, gitRepos []string, workDir, libraryFile, port string, dev, edit,
 		return fmt.Errorf("--explore currently requires a single --site or --git-repo-site (not --library)")
 	}
 	if len(absSites) == 1 && !forceLibraryMode {
-		return runSingleWithGit(absSites[0], port, dev, edit, watch, enableComments, commentsFile, commentsManagement, renderer, staticFS, gitConfigs[absSites[0]], cfgOverrides[absSites[0]], explore)
+		return runSingleWithGit(absSites[0], port, dev, edit, watch, enableComments, commentsFile, commentIDField, commentsManagement, renderer, staticFS, gitConfigs[absSites[0]], cfgOverrides[absSites[0]], explore)
 	}
-	return runLibraryWithGit(absSites, port, dev, enableComments, commentsFile, commentsManagement, renderer, staticFS, gitConfigs, cfgOverrides)
+	return runLibraryWithGit(absSites, port, dev, enableComments, commentsFile, commentIDField, commentsManagement, renderer, staticFS, gitConfigs, cfgOverrides)
 }
 
 func runSingle(siteDir, port string, dev, watch bool, renderer *markdown.Renderer, staticFS fs.FS) error {
-	return runSingleWithGit(siteDir, port, dev, false, watch, false, "", "disabled", renderer, staticFS, gitrepo.Config{}, nil, false)
+	return runSingleWithGit(siteDir, port, dev, false, watch, false, "", "", "disabled", renderer, staticFS, gitrepo.Config{}, nil, false)
 }
 
-func runSingleWithGit(siteDir, port string, dev, edit, watch, enableComments bool, commentsFile, commentsManagement string, renderer *markdown.Renderer, staticFS fs.FS, gitCfg gitrepo.Config, cfgOverride *config.SiteConfig, explore bool) error {
+func runSingleWithGit(siteDir, port string, dev, edit, watch, enableComments bool, commentsFile, commentIDField, commentsManagement string, renderer *markdown.Renderer, staticFS fs.FS, gitCfg gitrepo.Config, cfgOverride *config.SiteConfig, explore bool) error {
 	paths, err := sitepath.Resolve(siteDir)
 	if err != nil {
 		return err
@@ -277,6 +279,9 @@ func runSingleWithGit(siteDir, port string, dev, edit, watch, enableComments boo
 	// Apply external override (dyno-library.yaml) as fallback — dyno.yaml wins.
 	if cfgOverride != nil {
 		siteCfg.MergeDefaults(*cfgOverride)
+	}
+	if commentIDField != "" {
+		siteCfg.Comments.DocumentIDField = commentIDField
 	}
 
 	// Merge dyno.yaml git settings into gitCfg (CLI values take precedence).
@@ -380,7 +385,7 @@ func runSingleWithGit(siteDir, port string, dev, edit, watch, enableComments boo
 }
 
 func runLibrary(siteDirs []string, port string, dev bool, renderer *markdown.Renderer, staticFS fs.FS) error {
-	return runLibraryWithGit(siteDirs, port, dev, false, "", "disabled", renderer, staticFS, nil, nil)
+	return runLibraryWithGit(siteDirs, port, dev, false, "", "", "disabled", renderer, staticFS, nil, nil)
 }
 
 func navFilter(cfg *config.SiteConfig) navigation.Filter {
@@ -404,7 +409,7 @@ func storePath(path, siteRoot string) string {
 	return filepath.Join(siteRoot, ".dyno-comments.jsonl")
 }
 
-func runLibraryWithGit(siteDirs []string, port string, dev, enableComments bool, commentsFile, commentsManagement string, renderer *markdown.Renderer, staticFS fs.FS, gitConfigs map[string]gitrepo.Config, cfgOverrides map[string]*config.SiteConfig) error {
+func runLibraryWithGit(siteDirs []string, port string, dev, enableComments bool, commentsFile, commentIDField, commentsManagement string, renderer *markdown.Renderer, staticFS fs.FS, gitConfigs map[string]gitrepo.Config, cfgOverrides map[string]*config.SiteConfig) error {
 	slog.Info("library mode", "books", len(siteDirs))
 
 	// Load global basePath from first site's dyno.yaml (or use default).
@@ -423,13 +428,16 @@ func runLibraryWithGit(siteDirs []string, port string, dev, enableComments bool,
 		return renderer.ToPlainText([]byte(src))
 	}
 
+	loadBook := func(siteDir string) (*library.Book, error) {
+		book, err := library.Load(siteDir, globalBasePath, plainText, cfgOverrides[siteDir])
+		if err == nil && commentIDField != "" {
+			book.Cfg.Comments.DocumentIDField = commentIDField
+		}
+		return book, err
+	}
 	books := make([]*library.Book, 0, len(siteDirs))
 	for _, siteDir := range siteDirs {
-		var override *config.SiteConfig
-		if cfgOverrides != nil {
-			override = cfgOverrides[siteDir]
-		}
-		book, err := library.Load(siteDir, globalBasePath, plainText, override)
+		book, err := loadBook(siteDir)
 		if err != nil {
 			return fmt.Errorf("failed to load book %q: %w", siteDir, err)
 		}
@@ -467,9 +475,8 @@ func runLibraryWithGit(siteDirs []string, port string, dev, enableComments bool,
 			continue
 		}
 		siteDir := siteDir // capture
-		override := cfgOverrides[siteDir]
 		gitrepo.StartAutoPull(gitCfg, siteDir, func() {
-			book, err := library.Load(siteDir, globalBasePath, plainText, override)
+			book, err := loadBook(siteDir)
 			if err != nil {
 				slog.Error("git reload: load book failed", "dir", siteDir, "err", err)
 				return

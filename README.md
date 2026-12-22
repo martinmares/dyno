@@ -328,6 +328,7 @@ Flags:
       --enable-comments         Enable page comments
       --interactive-tables      Force sorting and filtering for all Markdown tables, overriding front matter
       --comments-file string    JSONL file for comments (default: <site-root>/.dyno-comments.jsonl)
+      --comments-document-id-field string  Frontmatter field for stable comment document IDs (overrides dyno.yaml)
       --comments-management string  Comment management: disabled, author, or all (default "disabled")
       --dev                     Dev mode: reload templates and assets from disk on every request
       --watch                   Watch site for changes and reload navigation/search (single-site only)
@@ -543,6 +544,9 @@ comments:
 ```
 
 Each commentable document must contain that field, for example `comment_id: architecture-123`. If an auth proxy sets `X-Auth-Request-User`, `X-Forwarded-User`, or `Remote-User`, dyno uses that as the author; otherwise the form author field is used.
+
+To select the field without changing `dyno.yaml`, pass `--comments-document-id-field comment_id`.
+In library mode this overrides the field for every book.
 
 The reader's **Annotate** switch is off by default and remembered in the current
 browser tab. While it is on, selecting rendered text shows a small toolbar with

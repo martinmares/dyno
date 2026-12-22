@@ -5,13 +5,17 @@ import (
 	"context"
 	"fmt"
 	htmpl "html/template"
-	"io"
-	"log/slog"
 	"regexp"
 	"strings"
 
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
 	"github.com/alecthomas/chroma/v2/styles"
+	"github.com/d2lang/d2/d2layouts/d2dagrelayout"
+	"github.com/d2lang/d2/d2lib"
+	"github.com/d2lang/d2/d2renderers/d2svg"
+	"github.com/d2lang/d2/d2target"
+	"github.com/d2lang/d2/lib/textmeasure"
+	"github.com/d2lang/util-go/go2"
 	"github.com/yuin/goldmark"
 	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/ast"
@@ -21,14 +25,6 @@ import (
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
 	"gopkg.in/yaml.v3"
-	"oss.terrastruct.com/d2/d2graph"
-	"oss.terrastruct.com/d2/d2layouts/d2dagrelayout"
-	"oss.terrastruct.com/d2/d2lib"
-	"oss.terrastruct.com/d2/d2renderers/d2svg"
-	"oss.terrastruct.com/d2/d2target"
-	d2log "oss.terrastruct.com/d2/lib/log"
-	"oss.terrastruct.com/d2/lib/textmeasure"
-	"oss.terrastruct.com/util-go/go2"
 )
 
 // TOCEntry represents a heading for the table of contents.
@@ -411,22 +407,14 @@ func renderD2(src string) (string, error) {
 	}
 
 	pad := int64(20)
-	// Inject a silent logger so D2 doesn't print WARN stacktraces to stderr.
-	ctx := d2log.With(context.Background(), slog.New(slog.NewTextHandler(io.Discard, nil)))
-
-	layoutResolver := func(engine string) (d2graph.LayoutGraph, error) {
-		return func(c context.Context, g *d2graph.Graph) error {
-			return d2dagrelayout.Layout(c, g, nil)
-		}, nil
-	}
-	compileOpts := &d2lib.CompileOptions{
-		Ruler:          ruler,
-		Layout:         go2.Pointer("dagre"),
-		LayoutResolver: layoutResolver,
-	}
-
 	renderSingle := func(themeID int64) (string, error) {
-		opts := &d2svg.RenderOpts{ThemeID: &themeID, Pad: &pad}
+		opts := &d2lib.CompileOptions{
+			Ruler:      ruler,
+			Layout:     go2.Pointer("dagre"),
+			LayoutFunc: d2dagrelayout.DefaultLayout,
+			ThemeID:    &themeID,
+			Pad:        &pad,
+		}
 		if themeID == 200 {
 			// Keep D2's dark layout defaults, but replace the mauve palette.
 			opts.ThemeOverrides = &d2target.ThemeOverrides{
@@ -440,11 +428,11 @@ func renderD2(src string) (string, error) {
 				AB4: go2.Pointer("#334661"), AB5: go2.Pointer("#263750"),
 			}
 		}
-		diagram, _, err := d2lib.Compile(ctx, src, compileOpts, opts)
+		diagram, _, err := d2lib.Compile(context.Background(), src, opts)
 		if err != nil {
 			return "", err
 		}
-		b, err := d2svg.Render(diagram, opts)
+		b, err := d2svg.Render(diagram, nil)
 		return string(b), err
 	}
 
